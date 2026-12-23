@@ -1,50 +1,80 @@
-# Floor-Slab Opening Detection — Prototype (Floor U1)
+# Floor-Slab Opening Detection (Floor U1)
 
 Automatically detects floor-slab openings (for pipes, cables and technical
-installations) from construction plans and produces structured data for
-additive prefabrication of formwork with concrete 3D printing.
+installations) in construction plans and produces structured data for
+prefabricating the formwork with concrete 3D printing. Prototype.
 
-## What it does
-1. **Detect** opening annotations in vector PDFs or image scans. PDFs use
-   embedded text; images are OCR-read as a fallback.
-   - `DDB` = *Deckendurchbruch* → **slab opening** (the 3D-print fabrication target)
-   - `WDB` = *Wanddurchbruch* → wall opening (detected separately, different trade)
-2. **Interpret varying labels**: handles `60/45` (rectangular L×W cm) and `Ø13`
-   (round, diameter), whether the prefix and dimension are one token or split.
-3. **Extract** geometry, dimensions, position, and **slab height** (from the
-   nearest `RDOK`/`RDUK` slab-level pair).
-4. **Match overlapping plans**: registers plan pairs by a common translation
-   offset (RANSAC-style on matching labels) and **removes duplicates** that
-   appear in more than one sheet, plus double-drawn labels within a sheet.
-5. **Calculate weight** for safe handling (displaced concrete volume × 2.4 t/m³;
-   round openings use the circular area).
-6. **Handle uncertain detections** with confidence/review flags for fallback or split-label openings.
-7. **Output** a structured Excel/CSV list + an interactive plan viewer.
+![Excerpt of a floor plan with slab and wall opening labels](docs/plan_excerpt.png)
 
-## Run it
+## Results on floor U1
+
+| | |
+|---|---|
+| Plans processed | 6 |
+| Label detections | 694 |
+| Unique openings after removing duplicates | 591 |
+| Slab openings (print target) | 154 (81 round, 73 rectangular) |
+| Wall openings | 437 |
+
+These are the pipeline's own counts; they have not been checked against a
+manual count.
+
+## How it works
+
+1. **Detect** opening labels in the embedded text of vector PDFs.
+   - `DDB` = *Deckendurchbruch* → **slab opening**, the 3D-print target
+   - `WDB` = *Wanddurchbruch* → wall opening, listed separately
+2. **Interpret** the size: `60/45` is rectangular (L×W in cm), `Ø13` is round
+   (diameter in cm). Labels split into two text pieces are rejoined.
+3. **Read the slab height** from the nearest `RDOK`/`RDUK` level pair
+   (30 cm is assumed when no plausible pair is found).
+4. **Remove duplicates**: labels drawn twice on a sheet, and openings that
+   appear on several overlapping sheets.
+5. **Calculate weight**: concrete volume × 2.4 t/m³.
+6. **Export** to Excel and CSV.
+
+## Quick start
+
 ```
-pip install pymupdf openpyxl
-python3 run_pipeline.py
+pip install -r requirements.txt
+python run_pipeline.py
 ```
 
-## Outputs
-- `U1_Opening_Report.xlsx` — Slab list, Wall list, All-detections audit, Summary
-  (the Weight column is a live Excel formula).
-- `U1_Slab_Openings.csv` — slab openings, machine-readable for the printer pipeline.
-- `viewer/Slab_Opening_Viewer.html` — open in a browser; pan/zoom, filter by
-  type, toggle duplicates, click any opening for its fabrication data.
+To process other plans, put PDFs named `SP_<floor>_<number>.pdf` in `data/plans/`.
+Output file names and report titles are currently fixed to U1.
 
-## Pipeline files
-- `extract_openings.py` — detection + interpretation engine
-- `dedup_and_export.py` — overlap registration + de-duplication
-- `build_excel.py` — workbook/CSV builder
+## Folder structure
 
-## Known limitations (prototype)
-- Geometry round/rect comes from the `Ø` marker / `a/b` form; symbols without a
-  text label are not detected (a CV fallback would cover scanned plans).
-- Slab height uses the nearest level pair; a few openings in dense areas may need
-  manual review.
-- Cross-plan registration is deliberately conservative (≥3 corroborating matches)
-  to avoid false merges.
-- Missing-label and split-label detections are now marked as review-needed and
-   should be treated as heuristic fallbacks, not final survey-grade truth.
+```
+├── run_pipeline.py            runs all steps in order
+├── requirements.txt
+├── src/
+│   ├── paths.py               folder and file locations
+│   ├── extract_openings.py    1. read labels from the plans
+│   ├── dedup_and_export.py    2. match plans, remove duplicates
+│   ├── build_excel.py         3. write Excel and CSV
+│   └── build_viewer_data.py   4. data for the plan viewer (optional)
+├── data/
+│   ├── plans/                 input PDFs
+│   └── processed/             intermediate JSON
+├── outputs/
+│   ├── U1_Opening_Report.xlsx slab list, wall list, all detections, summary
+│   ├── U1_Slab_Openings.csv   slab openings for the printer pipeline
+│   └── previous_version/      earlier opening list
+└── docs/
+    ├── plan_excerpt.png
+    └── debug_images/          alignment and overlay checks
+```
+
+## Known limitations
+
+- Only openings with a text label are found. Scanned plans are not supported;
+  that would need OCR or a computer-vision step.
+- The slab height comes from the nearest level pair, so openings in dense areas
+  may need a manual check.
+- The `confidence` and `review_needed` columns are placeholders: every row is
+  currently marked `high`.
+- Positions are label positions in the PDF's unrotated page coordinates,
+  at scale 1:50. They are not measured opening centres.
+- Plans are only matched when at least 3 labels agree, to avoid false merges.
+- The interactive viewer is not in this repository, so step 4 is skipped.

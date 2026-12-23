@@ -3,12 +3,12 @@
 translation offset (RANSAC-style on matching labels), merge duplicates, emit a
 structured master list. Slab (DDB) openings are the fabrication target; wall
 (WDB) openings are tracked separately."""
-import json, os, math
+import json, math
 from collections import defaultdict, Counter
+from paths import RAW_JSON, PROCESSED_JSON
 
-DATA=os.path.dirname(os.path.abspath(__file__))
 INTRA_TOL_PT=6; MATCH_TOL_MM=300; OFFSET_BIN_MM=300; MIN_INLIERS=3
-ops=json.load(open(os.path.join(DATA,'_openings_raw.json')))
+ops=json.load(open(RAW_JSON,encoding='utf-8'))
 
 # 1. collapse intra-plan double-drawn labels (same label, near-identical pos)
 byplan=defaultdict(list)
@@ -88,7 +88,7 @@ for k,item in enumerate(sorted(clusters.items(),key=sortkey),start=1):
 
 json.dump({'master':master,'clean':clean,
            'registrations':{a+'|'+b:v for (a,b),v in regs.items()}},
-          open(os.path.join(DATA,'_openings_processed.json'),'w'),indent=1)
+          open(PROCESSED_JSON,'w',encoding='utf-8'),indent=1)
 
 slab=[m for m in master if m['type']=='Ceiling']; wall=[m for m in master if m['type']=='Wall']
 print('\nMASTER: %d unique (%d slab / %d wall)'%(len(master),len(slab),len(wall)))
