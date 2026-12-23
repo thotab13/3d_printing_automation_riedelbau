@@ -2,13 +2,13 @@
 """Build fabrication-ready opening list: Excel workbook (live formulas) + CSV.
 Sheet 1 = slab openings (3D-print fabrication target); Sheet 2 = wall openings;
 Sheet 3 = all raw detections (audit); Sheet 4 = summary."""
-import json, os, csv
+import json, csv
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+from paths import PROCESSED_JSON, REPORT_XLSX, SLAB_CSV
 
-DATA=os.path.dirname(os.path.abspath(__file__))
-d=json.load(open(os.path.join(DATA,'_openings_processed.json')))
+d=json.load(open(PROCESSED_JSON,encoding='utf-8'))
 master=d['master']; clean=d['clean']
 slab=[m for m in master if m['type']=='Ceiling']
 wall=[m for m in master if m['type']=='Wall']
@@ -106,8 +106,8 @@ for i,(k,v) in enumerate(rows):
     b.font=Font(name='Arial',size=11,bold=True,color=DARK); b.alignment=Alignment(horizontal='right')
 wsS.column_dimensions['A'].width=46; wsS.column_dimensions['B'].width=14
 
-wb.save(os.path.join(DATA,'U1_Opening_Report.xlsx'))
-with open(os.path.join(DATA,'U1_Slab_Openings.csv'),'w',newline='') as f:
+wb.save(REPORT_XLSX)
+with open(SLAB_CSV,'w',newline='',encoding='utf-8') as f:
     w=csv.writer(f)
     w.writerow(['opening_id','floor','plans','n_plans','label','type','geometry',
                 'length_cm','width_cm','diameter_cm','slab_height_cm','slab_top_m','weight_kg',

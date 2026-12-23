@@ -3,9 +3,10 @@
 DDB/DB = Deckendurchbruch (slab/ceiling opening); WDB/WD = Wanddurchbruch (wall).
 Dimensions: "60/45" rectangular LxW cm; "Ø13" round diameter cm. Prefix and
 dimension tokens are often split (dim sits ~21pt above prefix) -> reassembled."""
-import fitz, re, math, json, glob, os
+import re, math, json, glob, os
+import pymupdf
+from paths import PLANS_DIR, RAW_JSON
 
-DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 SCALE = 50.0
 PT_TO_MM = 25.4/72.0 * SCALE
 DENSITY = 2.4
@@ -52,7 +53,7 @@ def slab_cm(x,y,lv):
 def fmt(v): return int(v) if float(v)%1==0 else round(v,1)
 
 def parse_plan(path):
-    d=fitz.open(path); p=d[0]; words=p.get_text('words')
+    d=pymupdf.open(path); p=d[0]; words=p.get_text('words')
     name=os.path.splitext(os.path.basename(path))[0]
     floor=name.split('_')[1] if '_' in name else '?'
     lv=collect_levels(words)
@@ -93,11 +94,11 @@ def parse_plan(path):
 
 def main():
     allop=[]
-    for f in sorted(glob.glob(os.path.join(DATA_DIR,'SP_*.pdf'))):
+    for f in sorted(glob.glob(os.path.join(PLANS_DIR,'SP_*.pdf'))):
         ops=parse_plan(f); allop.extend(ops)
         nC=sum(1 for o in ops if o['type']=='Ceiling')
         print('%s: %d openings (slab %d, wall %d)'%(os.path.basename(f),len(ops),nC,len(ops)-nC))
-    json.dump(allop,open(os.path.join(DATA_DIR,'_openings_raw.json'),'w'),indent=1)
+    json.dump(allop,open(RAW_JSON,'w',encoding='utf-8'),indent=1)
     nC=sum(1 for o in allop if o['type']=='Ceiling')
     print('TOTAL raw:',len(allop),' slab(DDB):',nC,' wall(WDB):',len(allop)-nC)
 
